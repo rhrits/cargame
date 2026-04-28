@@ -172,21 +172,29 @@ import { getAuth, signInWithCustomToken, signInAnonymously, onAuthStateChanged }
 import { getFirestore, doc, setDoc, getDoc, collection, onSnapshot, updateDoc } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
 // --- Firebase Setup ---
-const firebaseConfigStr = typeof __firebase_config !== 'undefined' ? __firebase_config : null;
-let app, auth, db, user;
-let appId = typeof __app_id !== 'undefined' ? __app_id : 'default-app-id';
-let isOnlineAvailable = false;
+// --- Firebase Setup ---
+  const firebaseConfig = {
+    apiKey: "AIzaSyD4tO2d4I-nBq8geKZJkYZN-yLTiaAw8Jk",
+    authDomain: "car-game-f5268.firebaseapp.com",
+    projectId: "car-game-f5268",
+    storageBucket: "car-game-f5268.firebasestorage.app",
+    messagingSenderId: "596474453276",
+    appId: "1:596474453276:web:142b3c2ab591871beeeed9",
+    measurementId: "G-ME1M1JQD6J"
+  };
 
-if (firebaseConfigStr) {
-    try {
-        const config = JSON.parse(firebaseConfigStr);
-        app = initializeApp(config);
-        auth = getAuth(app);
-        db = getFirestore(app);
-        isOnlineAvailable = true;
-    } catch(e) {
-        console.error("Failed to initialize Firebase:", e);
-    }
+
+let app, auth, db, user;
+let isOnlineAvailable = false;
+const appId = 'retro-racer-live-game'; 
+
+try {
+    app = initializeApp(firebaseConfig);
+    auth = getAuth(app);
+    db = getFirestore(app);
+    isOnlineAvailable = true;
+} catch(e) {
+    console.error("Failed to initialize Firebase:", e);
 }
 
 // --- UI Elements ---
