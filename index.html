@@ -1,0 +1,1005 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Retro Highway Racing - Multiplayer</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body { margin: 0; overflow: hidden; background-color: #0f172a; touch-action: none; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+        #game-container { position: relative; width: 100vw; height: 100vh; display: flex; justify-content: center; align-items: center; }
+        canvas { box-shadow: 0 0 20px rgba(0,0,0,0.8); background-color: #1e293b; max-width: 100%; max-height: 100%; }
+        .ui-layer { position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; display: flex; flex-direction: column; justify-content: center; align-items: center; z-index: 10; }
+        .ui-content { pointer-events: auto; }
+        .hidden { display: none !important; }
+        
+        /* Custom Input Styling */
+        input { text-transform: uppercase; text-align: center; font-size: 2rem; letter-spacing: 0.5rem; }
+        input:focus { outline: none; border-color: #3b82f6; box-shadow: 0 0 15px rgba(59, 130, 246, 0.5); }
+        
+        /* Notification Toast */
+        #notification { position: absolute; top: 20px; left: 50%; transform: translateX(-50%); background: #1f2937; border-left: 4px solid #3b82f6; color: white; padding: 12px 24px; rounded: 8px; font-weight: bold; box-shadow: 0 4px 6px rgba(0,0,0,0.3); transition: opacity 0.3s, transform 0.3s; z-index: 50; pointer-events: none; }
+        #notification.hide { opacity: 0; transform: translate(-50%, -20px); }
+        
+        /* Countdown Display */
+        #countdown-display { text-shadow: 0 0 30px rgba(0,0,0,1); }
+    </style>
+</head>
+<body>
+
+<div id="game-container">
+    <canvas id="gameCanvas" width="500" height="800"></canvas>
+    
+    <!-- Pre-Race Countdown -->
+    <div id="countdown-display" class="absolute inset-0 flex items-center justify-center text-[10rem] font-black text-white italic hidden z-50 pointer-events-none transition-transform duration-200 transform scale-150"></div>
+
+    <!-- Toast Notification -->
+    <div id="notification" class="hide">Connecting...</div>
+
+    <!-- UI Overlay -->
+    <div id="ui-layer" class="ui-layer">
+        
+        <!-- Main Menu -->
+        <div id="main-menu" class="ui-content bg-gray-900/90 p-8 rounded-2xl border-4 border-blue-500 text-center shadow-2xl backdrop-blur-sm transition-opacity duration-300 w-11/12 max-w-md">
+            <h1 class="text-5xl font-black text-transparent bg-clip-text bg-gradient-to-r from-blue-400 to-purple-500 mb-2 uppercase tracking-wider italic">Neon Racer</h1>
+            <p class="text-gray-300 mb-8 font-medium">Race online or solo.</p>
+            
+            <div class="mb-6 text-left text-sm text-gray-400 space-y-2 bg-gray-800/50 p-4 rounded-lg">
+                <p>💻 <strong class="text-white">Desktop:</strong> Steer: Arrows/AD | Gas: W/Up | Brake: S/Down</p>
+                <p>📱 <strong class="text-white">Mobile:</strong> Tap sides to Steer & Gas | 2-Finger tap to Brake</p>
+            </div>
+
+            <div class="flex flex-col gap-4 w-full">
+                <button id="btn-single-player" class="w-full py-4 px-4 bg-gray-600 hover:bg-gray-500 text-white font-bold rounded-xl text-lg transition-all transform hover:scale-105 active:scale-95 shadow-[0_0_15px_rgba(75,85,99,0.5)]">
+                    START CAMPAIGN
+                </button>
+                <button id="btn-multiplayer-menu" class="w-full py-4 px-4 bg-purple-600 hover:bg-purple-500 text-white font-bold rounded-xl text-lg transition-all transform hover:scale-105 active:scale-95 shadow-[0_0_15px_rgba(147,51,234,0.5)] border-2 border-purple-400">
+                    ONLINE MULTIPLAYER
+                </button>
+            </div>
+        </div>
+
+        <!-- Multiplayer Menu -->
+        <div id="multiplayer-menu" class="ui-content bg-gray-900/90 p-8 rounded-2xl border-4 border-purple-500 text-center shadow-2xl backdrop-blur-sm hidden transition-opacity duration-300 w-11/12 max-w-md">
+            <h2 class="text-3xl font-black text-purple-400 mb-6 uppercase tracking-wider">Online Racing</h2>
+            
+            <button id="btn-create-room" class="w-full mb-6 py-4 px-4 bg-blue-600 hover:bg-blue-500 text-white font-bold rounded-xl text-lg transition-all transform hover:scale-105 active:scale-95 shadow-[0_0_15px_rgba(37,99,235,0.5)]">
+                CREATE ROOM
+            </button>
+            
+            <div class="relative flex py-2 items-center mb-6">
+                <div class="flex-grow border-t border-gray-600"></div>
+                <span class="flex-shrink-0 mx-4 text-gray-400 font-bold">OR</span>
+                <div class="flex-grow border-t border-gray-600"></div>
+            </div>
+
+            <div class="bg-gray-800 p-4 rounded-xl mb-6">
+                <label class="block text-gray-400 text-sm font-bold mb-2">JOIN ROOM CODE</label>
+                <input type="text" id="room-code-input" maxlength="4" placeholder="ABCD" class="w-full bg-gray-900 text-white border-2 border-gray-600 rounded-lg py-3 px-4 leading-tight">
+                <button id="btn-join-room" class="w-full mt-4 py-3 px-4 bg-green-600 hover:bg-green-500 text-white font-bold rounded-xl text-lg transition-all transform hover:scale-105 active:scale-95 shadow-[0_0_15px_rgba(34,197,94,0.5)]">
+                    JOIN ROOM
+                </button>
+            </div>
+
+            <button id="btn-back-main" class="text-gray-400 hover:text-white font-bold transition-colors">
+                ← Back to Main Menu
+            </button>
+        </div>
+
+        <!-- Lobby Menu -->
+        <div id="lobby-menu" class="ui-content bg-gray-900/90 p-8 rounded-2xl border-4 border-blue-500 text-center shadow-2xl backdrop-blur-sm hidden transition-opacity duration-300 w-11/12 max-w-md">
+            <h2 class="text-3xl font-black text-white mb-2 uppercase tracking-wider">Race Lobby</h2>
+            <div class="bg-blue-900/50 border border-blue-400 rounded-lg p-4 mb-6">
+                <p class="text-blue-300 text-sm font-bold uppercase mb-1">Room Code</p>
+                <p id="display-room-code" class="text-5xl font-mono text-white tracking-widest font-black">----</p>
+            </div>
+            
+            <div class="flex justify-between items-center bg-gray-800 p-4 rounded-lg mb-6">
+                <div class="text-left">
+                    <p class="text-blue-400 font-bold text-lg">P1: Host</p>
+                    <p id="p2-status" class="text-gray-500 font-bold text-lg animate-pulse">P2: Waiting...</p>
+                </div>
+            </div>
+
+            <button id="btn-start-race" class="hidden w-full py-4 px-4 bg-red-600 hover:bg-red-500 text-white font-bold rounded-xl text-xl transition-all transform hover:scale-105 active:scale-95 shadow-[0_0_15px_rgba(220,38,38,0.5)] animate-bounce">
+                START RACE!
+            </button>
+            
+            <p id="lobby-wait-msg" class="text-gray-400 font-medium">Waiting for host to start...</p>
+            
+            <button id="btn-leave-room" class="mt-6 text-gray-400 hover:text-red-400 font-bold transition-colors">
+                Leave Room
+            </button>
+        </div>
+
+        <!-- Level Complete Screen (Single Player) -->
+        <div id="level-complete" class="ui-content bg-gray-900/90 p-8 rounded-2xl border-4 border-green-500 text-center shadow-2xl backdrop-blur-sm hidden transition-opacity duration-300 w-11/12 max-w-md">
+            <h2 class="text-4xl font-black text-green-500 mb-2 uppercase tracking-wider">LEVEL CLEARED!</h2>
+            
+            <div class="my-6 space-y-2">
+                <p class="text-gray-300 text-xl">Get ready for <br><span class="text-white font-bold text-3xl">Level <span id="next-level-num">2</span></span></p>
+                <p id="next-theme-name" class="text-yellow-400 font-bold italic"></p>
+            </div>
+
+            <button id="btn-next-level" class="w-full py-4 px-8 bg-green-600 hover:bg-green-500 text-white font-bold rounded-xl text-xl transition-all transform hover:scale-105 active:scale-95 shadow-[0_0_15px_rgba(34,197,94,0.5)]">
+                CONTINUE
+            </button>
+        </div>
+
+        <!-- Game Over Screen -->
+        <div id="game-over" class="ui-content bg-gray-900/90 p-8 rounded-2xl border-4 border-red-500 text-center shadow-2xl backdrop-blur-sm hidden transition-opacity duration-300 w-11/12 max-w-md">
+            <h2 id="game-over-title" class="text-5xl font-black text-red-500 mb-2 uppercase tracking-wider">CRASHED!</h2>
+            
+            <div class="my-6 space-y-2">
+                <p class="text-gray-300 text-xl">Distance Reached: <br><span id="final-score" class="text-white font-bold text-4xl">0</span><span class="text-gray-400">m</span></p>
+            </div>
+
+            <button id="btn-restart" class="w-full py-4 px-8 bg-blue-600 hover:bg-blue-500 text-white font-bold rounded-xl text-xl transition-all transform hover:scale-105 active:scale-95 shadow-[0_0_15px_rgba(37,99,235,0.5)]">
+                MAIN MENU
+            </button>
+        </div>
+        
+        <!-- HUD -->
+        <div id="hud" class="absolute top-4 left-4 right-4 flex flex-col gap-2 hidden pointer-events-none">
+            <div class="flex justify-between items-start">
+                <div class="bg-gray-900/80 px-4 py-2 rounded-lg border-2 border-gray-700">
+                    <p class="text-gray-400 text-xs uppercase tracking-wider font-bold">Goal: <span id="hud-target">5000</span>m</p>
+                    <p id="hud-dist" class="text-white font-mono text-2xl font-bold">0m</p>
+                </div>
+                <div class="bg-gray-900/80 px-4 py-2 rounded-lg border-2 border-gray-700 text-center mx-2 hidden sm:block">
+                    <p class="text-gray-400 text-xs uppercase tracking-wider font-bold">Level</p>
+                    <p id="hud-level-num" class="text-yellow-400 font-mono text-2xl font-bold">1</p>
+                </div>
+                <div class="bg-gray-900/80 px-4 py-2 rounded-lg border-2 border-gray-700 text-right">
+                    <p class="text-gray-400 text-xs uppercase tracking-wider font-bold">Speed</p>
+                    <p id="hud-speed" class="text-blue-400 font-mono text-2xl font-bold">0 <span class="text-sm">MPH</span></p>
+                </div>
+            </div>
+            <!-- Distance Progress Bar -->
+            <div class="w-full h-3 bg-gray-800 rounded-full border border-gray-600 overflow-hidden shadow-lg flex">
+                <div id="hud-progress-me" class="h-full bg-blue-500 w-0 transition-all duration-100 z-20"></div>
+                <!-- Opponent progress shown as a red marker on the bar -->
+                <div id="hud-progress-opp" class="h-full w-2 bg-red-500 absolute top-0 bottom-0 shadow-[0_0_5px_red] transition-all duration-100 z-30 hidden" style="left: 0%;"></div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Firebase & Game Logic -->
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+import { getAuth, signInWithCustomToken, signInAnonymously, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+import { getFirestore, doc, setDoc, getDoc, collection, onSnapshot, updateDoc } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+// --- Firebase Setup ---
+const firebaseConfigStr = typeof __firebase_config !== 'undefined' ? __firebase_config : null;
+let app, auth, db, user;
+let appId = typeof __app_id !== 'undefined' ? __app_id : 'default-app-id';
+let isOnlineAvailable = false;
+
+if (firebaseConfigStr) {
+    try {
+        const config = JSON.parse(firebaseConfigStr);
+        app = initializeApp(config);
+        auth = getAuth(app);
+        db = getFirestore(app);
+        isOnlineAvailable = true;
+    } catch(e) {
+        console.error("Failed to initialize Firebase:", e);
+    }
+}
+
+// --- UI Elements ---
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+const notifEl = document.getElementById('notification');
+
+const menus = {
+    main: document.getElementById('main-menu'),
+    multi: document.getElementById('multiplayer-menu'),
+    lobby: document.getElementById('lobby-menu'),
+    gameOver: document.getElementById('game-over'),
+    levelComplete: document.getElementById('level-complete'),
+    hud: document.getElementById('hud')
+};
+
+function showMenu(menuName) {
+    Object.values(menus).forEach(m => m.classList.add('hidden'));
+    if (menuName && menus[menuName]) menus[menuName].classList.remove('hidden');
+}
+
+function showToast(msg, duration = 3000) {
+    notifEl.innerText = msg;
+    notifEl.classList.remove('hide');
+    setTimeout(() => notifEl.classList.add('hide'), duration);
+}
+
+// --- Levels & Themes ---
+let currentLevel = 1;
+const THEMES = {
+    1: { name: 'Neon City', bg: '#0f172a', road: '#1e293b', edge: '#7f1d1d', strip: '#6b7280', rain: true, curveFreq: 0, curveAmp: 0, hasBombs: false, target: 5000, speedMod: 1.0 },
+    2: { name: 'Desert Canyon', bg: '#b45309', road: '#4b5563', edge: '#d97706', strip: '#fcd34d', rain: false, curveFreq: 0.0006, curveAmp: 70, hasBombs: false, target: 7000, speedMod: 1.15 },
+    3: { name: 'Ocean Bridge', bg: '#0284c7', road: '#374151', edge: '#1e3a8a', strip: '#94a3b8', rain: false, curveFreq: 0.0009, curveAmp: 110, hasBombs: false, target: 9000, speedMod: 1.3 },
+    4: { name: 'Volcano Run', bg: '#450a0a', road: '#1c1917', edge: '#b91c1c', strip: '#f97316', rain: false, curveFreq: 0.0013, curveAmp: 140, hasBombs: true, target: 12000, speedMod: 1.5 }
+};
+
+function getTheme() {
+    return THEMES[Math.min(currentLevel, Object.keys(THEMES).length)];
+}
+
+// --- Game Constants & State ---
+const ROAD_WIDTH = 340, LANE_COUNT = 3, LANE_WIDTH = ROAD_WIDTH / LANE_COUNT;
+const ROAD_LEFT = (canvas.width - ROAD_WIDTH) / 2, ROAD_RIGHT = ROAD_LEFT + ROAD_WIDTH;
+const CAR_WIDTH = 46, CAR_HEIGHT = 80;
+const MAX_SPEED = 800, MIN_SPEED = 100, ACCEL = 500, BRAKE = 800, FRICTION = 150;
+
+let gameState = 'MENU'; // MENU, LOBBY, COUNTDOWN, PLAYING, LEVEL_COMPLETE, GAMEOVER
+let animationId;
+let lastTime = 0;
+let gameStartTime = 0;
+
+let roomRef = null;
+let currentRoomId = null;
+let isHost = false;
+let myPlayerId = 'p1';
+let oppPlayerId = 'p2';
+let unsubRoom = null;
+
+let myPlayer = { x: 0, y: 0, speed: MIN_SPEED, distance: 0, stunned: 0, color: '#3b82f6', nitro: 0 };
+let opponent = { active: false, x: 0, y: 0, speed: MIN_SPEED, distance: 0, stunned: 0, color: '#ef4444', targetX: 0, nitro: 0 };
+
+let obstacles = [];
+let generatedObstacles = [];
+let items = [];
+let generatedItems = []; 
+let particles = [];
+let rainDrops = [];
+let scenery = [];
+let roadOffset = 0;
+let currentCurve = 0;
+let targetDistance = 5000;
+let raceStartTime = 0;
+let countdownInterval = null;
+
+// Input Handling
+const keys = {};
+window.addEventListener('keydown', (e) => { keys[e.key] = true; keys[e.key.toLowerCase()] = true; });
+window.addEventListener('keyup', (e) => { keys[e.key] = false; keys[e.key.toLowerCase()] = false; });
+
+canvas.addEventListener('touchstart', handleTouch, {passive: false});
+canvas.addEventListener('touchmove', handleTouch, {passive: false});
+canvas.addEventListener('touchend', () => { keys['ArrowLeft'] = keys['ArrowRight'] = keys['ArrowDown'] = keys['ArrowUp'] = false; }, {passive: false});
+
+function handleTouch(e) {
+    if(gameState !== 'PLAYING') return;
+    e.preventDefault();
+    keys['ArrowLeft'] = keys['ArrowRight'] = keys['ArrowDown'] = false;
+    keys['ArrowUp'] = true; // Auto-accelerate
+    if (e.touches.length > 1) { keys['ArrowUp'] = false; keys['ArrowDown'] = true; return; }
+    const touchX = e.touches[0].clientX;
+    if (touchX < window.innerWidth / 2) keys['ArrowLeft'] = true;
+    else keys['ArrowRight'] = true;
+}
+
+function resize() {
+    const container = document.getElementById('game-container');
+    const ratio = canvas.width / canvas.height;
+    let newWidth = container.clientWidth, newHeight = container.clientHeight;
+    if (newWidth / newHeight > ratio) newWidth = newHeight * ratio;
+    else newHeight = newWidth / ratio;
+    canvas.style.width = `${newWidth}px`; canvas.style.height = `${newHeight}px`;
+}
+window.addEventListener('resize', resize);
+resize();
+
+// --- Auth Initialization ---
+async function initAuth() {
+    if (!isOnlineAvailable) return;
+    if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+        await signInWithCustomToken(auth, __initial_auth_token);
+    } else {
+        await signInAnonymously(auth);
+    }
+    onAuthStateChanged(auth, (u) => { user = u; });
+}
+initAuth();
+
+// --- Drawing Helpers ---
+function drawCar(x, y, color, isStunned = false) {
+    if (isStunned && Math.floor(performance.now() / 100) % 2 === 0) return; // Blink
+    ctx.save(); ctx.translate(x, y);
+    
+    ctx.fillStyle = 'rgba(0,0,0,0.4)'; ctx.beginPath(); ctx.roundRect(4, 4, CAR_WIDTH, CAR_HEIGHT, 8); ctx.fill(); // Shadow
+    ctx.fillStyle = color; ctx.beginPath(); ctx.roundRect(0, 0, CAR_WIDTH, CAR_HEIGHT, 8); ctx.fill(); // Body
+    
+    ctx.fillStyle = (color === '#ef4444') ? '#b91c1c' : (color === '#3b82f6') ? '#2563eb' : '#1f2937'; // Roof
+    ctx.globalAlpha = 0.8; ctx.beginPath(); ctx.roundRect(6, 20, CAR_WIDTH - 12, CAR_HEIGHT - 40, 4); ctx.fill(); ctx.globalAlpha = 1.0;
+    
+    ctx.fillStyle = '#9ca3af'; // Windows
+    ctx.beginPath(); ctx.moveTo(8, 22); ctx.lineTo(CAR_WIDTH - 8, 22); ctx.lineTo(CAR_WIDTH - 12, 12); ctx.lineTo(12, 12); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(8, CAR_HEIGHT - 22); ctx.lineTo(CAR_WIDTH - 8, CAR_HEIGHT - 22); ctx.lineTo(CAR_WIDTH - 12, CAR_HEIGHT - 12); ctx.lineTo(12, CAR_HEIGHT - 12); ctx.fill();
+    
+    ctx.fillStyle = '#fef08a'; ctx.beginPath(); ctx.arc(8, 4, 3, 0, Math.PI*2); ctx.arc(CAR_WIDTH - 8, 4, 3, 0, Math.PI*2); ctx.fill(); // Headlights
+    ctx.fillStyle = '#ef4444'; ctx.beginPath(); ctx.roundRect(4, CAR_HEIGHT - 4, 10, 4, 2); ctx.roundRect(CAR_WIDTH - 14, CAR_HEIGHT - 4, 10, 4, 2); ctx.fill(); // Taillights
+    
+    ctx.fillStyle = '#111827'; // Wheels
+    ctx.beginPath(); ctx.roundRect(-4, 10, 6, 16, 2); ctx.fill(); ctx.beginPath(); ctx.roundRect(CAR_WIDTH - 2, 10, 6, 16, 2); ctx.fill();
+    ctx.beginPath(); ctx.roundRect(-4, CAR_HEIGHT - 26, 6, 16, 2); ctx.fill(); ctx.beginPath(); ctx.roundRect(CAR_WIDTH - 2, CAR_HEIGHT - 26, 6, 16, 2); ctx.fill();
+    ctx.restore();
+}
+
+function createScenery(startY) {
+    const isLeft = Math.random() > 0.5, width = 40 + Math.random() * 80;
+    const theme = getTheme();
+    return { 
+        x: isLeft ? Math.random() * (ROAD_LEFT - width - 10) : ROAD_RIGHT + 10 + Math.random() * (canvas.width - ROAD_RIGHT - width), 
+        y: startY, 
+        width: width, 
+        height: 100 + Math.random() * 250, 
+        color: theme.name === 'Neon City' ? `hsl(${210 + Math.random() * 60}, 40%, ${10 + Math.random() * 15}%)` :
+               theme.name === 'Desert Canyon' ? `hsl(30, 60%, ${30 + Math.random() * 20}%)` :
+               theme.name === 'Ocean Bridge' ? '#64748b' : '#292524',
+        hasLights: Math.random() > 0.3 
+    };
+}
+
+function createExplosion(x, y, scale = 1, forceColor = null) {
+    for(let i=0; i<20 * scale; i++) {
+        particles.push({ 
+            x: x, y: y, 
+            vx: (Math.random()-0.5)*15 * scale, 
+            vy: (Math.random()-0.5)*15 * scale, 
+            life: (0.5 + Math.random()*0.5) * scale, 
+            color: forceColor ? forceColor : (Math.random() > 0.5 ? '#ef4444' : '#f97316') 
+        });
+    }
+}
+
+// --- Environment Generation ---
+function generateDeterministicItems(distance) {
+    let itms = [];
+    let currentDist = 1000;
+    while (currentDist < distance - 1000) {
+        itms.push({
+            startDistance: currentDist + (Math.random() * 500),
+            lane: Math.floor(Math.random() * 3),
+            type: 'nitro'
+        });
+        currentDist += 1500 + Math.random() * 1000;
+    }
+    return itms;
+}
+
+function generateDeterministicObstacles(distance, theme) {
+    let obs = [];
+    let currentDist = 800;
+    const colors = ['#f59e0b', '#10b981', '#8b5cf6', '#ec4899', '#f8fafc', '#94a3b8'];
+    while (currentDist < distance - 500) {
+        const numItems = Math.random() > 0.6 ? 2 : 1;
+        const availableLanes = [0, 1, 2].sort(() => Math.random() - 0.5);
+        for(let i=0; i<numItems; i++) {
+            let type = 'car';
+            if (theme.hasBombs && Math.random() > 0.75) type = 'bomb';
+            
+            obs.push({
+                id: Math.random().toString(36).substr(2, 6),
+                type: type,
+                startDistance: currentDist + (Math.random() * 200 - 100),
+                lane: availableLanes[i],
+                speedMod: type === 'bomb' ? 0 : (0.4 + Math.random() * 0.4), // Bombs are stationary
+                color: colors[Math.floor(Math.random() * colors.length)]
+            });
+        }
+        currentDist += 400 + Math.random() * 400;
+    }
+    return obs;
+}
+
+// --- Menu Events ---
+document.getElementById('btn-multiplayer-menu').addEventListener('click', () => {
+    if (!isOnlineAvailable) { showToast("Online services unavailable.", 3000); return; }
+    if (!user) { showToast("Authenticating, please wait...", 2000); return; }
+    showMenu('multi');
+});
+
+document.getElementById('btn-single-player').addEventListener('click', () => startGameSingle(1));
+document.getElementById('btn-back-main').addEventListener('click', () => showMenu('main'));
+
+document.getElementById('btn-create-room').addEventListener('click', async () => {
+    if (!user) return;
+    isHost = true;
+    myPlayerId = 'p1';
+    oppPlayerId = 'p2';
+    currentLevel = 1; // Multiplayer forces level 1 theme (City) for now
+    currentRoomId = Math.random().toString(36).substring(2, 6).toUpperCase();
+    roomRef = doc(db, 'artifacts', appId, 'public', 'data', 'rooms', currentRoomId);
+    
+    const theme = getTheme();
+    generatedObstacles = generateDeterministicObstacles(targetDistance, theme);
+    generatedItems = generateDeterministicItems(targetDistance);
+    
+    try {
+        await setDoc(roomRef, {
+            status: 'waiting',
+            targetDistance: targetDistance,
+            obstacles: generatedObstacles,
+            items: generatedItems,
+            host: user.uid,
+            guest: null,
+            startTime: 0,
+            players: { p1: { x: canvas.width/2 - CAR_WIDTH/2, distance: 0, speed: MIN_SPEED, stunned: false, nitro: false }, p2: null },
+            winner: null
+        });
+        
+        document.getElementById('display-room-code').innerText = currentRoomId;
+        document.getElementById('p2-status').innerText = 'P2: Waiting...';
+        document.getElementById('btn-start-race').classList.add('hidden');
+        document.getElementById('lobby-wait-msg').classList.add('hidden');
+        showMenu('lobby');
+        listenToRoom();
+    } catch(e) {
+        showToast("Error creating room.");
+        console.error(e);
+    }
+});
+
+document.getElementById('btn-join-room').addEventListener('click', async () => {
+    if (!user) return;
+    const code = document.getElementById('room-code-input').value.trim().toUpperCase();
+    if (code.length !== 4) { showToast("Enter a 4-letter code"); return; }
+    
+    try {
+        const ref = doc(db, 'artifacts', appId, 'public', 'data', 'rooms', code);
+        const snap = await getDoc(ref);
+        if (!snap.exists()) { showToast("Room not found!"); return; }
+        const data = snap.data();
+        if (data.status !== 'waiting') { showToast("Room is already in progress!"); return; }
+        
+        isHost = false;
+        myPlayerId = 'p2';
+        oppPlayerId = 'p1';
+        currentLevel = 1;
+        currentRoomId = code;
+        roomRef = ref;
+        
+        await updateDoc(roomRef, {
+            guest: user.uid,
+            [`players.p2`]: { x: canvas.width/2 + CAR_WIDTH/2, distance: 0, speed: MIN_SPEED, stunned: false }
+        });
+        
+        document.getElementById('display-room-code').innerText = currentRoomId;
+        document.getElementById('p2-status').innerText = 'P2: Connected!';
+        document.getElementById('p2-status').classList.remove('animate-pulse', 'text-gray-500');
+        document.getElementById('p2-status').classList.add('text-red-400');
+        document.getElementById('btn-start-race').classList.add('hidden');
+        document.getElementById('lobby-wait-msg').classList.remove('hidden');
+        showMenu('lobby');
+        listenToRoom();
+    } catch (e) {
+        showToast("Error joining room.");
+        console.error(e);
+    }
+});
+
+function listenToRoom() {
+    if (unsubRoom) unsubRoom();
+    unsubRoom = onSnapshot(roomRef, (docSnap) => {
+        if (!docSnap.exists()) {
+            showToast("Room closed.");
+            leaveRoom();
+            return;
+        }
+        const data = docSnap.data();
+        
+        // Lobby State
+        if (gameState === 'LOBBY' || gameState === 'MENU') {
+            if (data.guest) {
+                document.getElementById('p2-status').innerText = 'P2: Connected!';
+                document.getElementById('p2-status').classList.remove('animate-pulse', 'text-gray-500');
+                document.getElementById('p2-status').classList.add('text-red-400');
+                if (isHost) document.getElementById('btn-start-race').classList.remove('hidden');
+            }
+            if (data.status === 'playing' && gameState !== 'COUNTDOWN' && gameState !== 'PLAYING') {
+                targetDistance = data.targetDistance;
+                generatedObstacles = data.obstacles || [];
+                generatedItems = data.items || [];
+                raceStartTime = data.startTime;
+                startGameOnline();
+            }
+        }
+        
+        // Playing State
+        if (gameState === 'PLAYING' || gameState === 'COUNTDOWN') {
+            const oppData = data.players[oppPlayerId];
+            if (oppData) {
+                opponent.active = true;
+                opponent.targetX = oppData.x;
+                opponent.distance = oppData.distance;
+                opponent.speed = oppData.speed;
+                opponent.stunned = oppData.stunned ? 1 : 0;
+                opponent.nitro = oppData.nitro ? 1 : 0;
+            }
+            
+            if (data.status === 'finished') {
+                if (data.winner === myPlayerId) endGame("YOU WON! 🏆", '#3b82f6');
+                else endGame("YOU LOST! 💀", '#ef4444');
+            }
+        }
+    }, (err) => { console.error("Listen error:", err); });
+}
+
+document.getElementById('btn-start-race').addEventListener('click', async () => {
+    if (!isHost || !roomRef) return;
+    await updateDoc(roomRef, { status: 'playing', startTime: Date.now() + 4000 });
+});
+
+document.getElementById('btn-leave-room').addEventListener('click', leaveRoom);
+
+function leaveRoom() {
+    if (unsubRoom) { unsubRoom(); unsubRoom = null; }
+    if (countdownInterval) clearInterval(countdownInterval);
+    document.getElementById('countdown-display').classList.add('hidden');
+    currentRoomId = null;
+    roomRef = null;
+    opponent.active = false;
+    currentCurve = 0;
+    showMenu('main');
+}
+
+function runCountdown(callback) {
+    gameState = 'COUNTDOWN';
+    const cdEl = document.getElementById('countdown-display');
+    cdEl.classList.remove('hidden');
+    
+    if (countdownInterval) clearInterval(countdownInterval);
+    
+    const updateTimer = () => {
+        const now = Date.now();
+        const diff = raceStartTime - now;
+        
+        if (diff > 3000) cdEl.innerText = "WAIT";
+        else if (diff > 2000) { cdEl.innerText = "3"; cdEl.style.color = '#ef4444'; cdEl.style.transform = 'scale(1)'; }
+        else if (diff > 1000) { cdEl.innerText = "2"; cdEl.style.color = '#f59e0b'; cdEl.style.transform = 'scale(1.1)'; }
+        else if (diff > 0) { cdEl.innerText = "1"; cdEl.style.color = '#eab308'; cdEl.style.transform = 'scale(1.2)'; }
+        else {
+            cdEl.innerText = "GO!";
+            cdEl.style.color = '#22c55e';
+            cdEl.style.transform = 'scale(1.5)';
+            clearInterval(countdownInterval);
+            setTimeout(() => cdEl.classList.add('hidden'), 1000);
+            callback();
+        }
+    };
+    
+    updateTimer();
+    countdownInterval = setInterval(updateTimer, 50);
+}
+
+// --- Game Loops & Setup ---
+function setupCommonEnv() {
+    const theme = getTheme();
+    myPlayer.x = isHost ? canvas.width/2 - CAR_WIDTH - 10 : canvas.width/2 + 10;
+    myPlayer.y = canvas.height - CAR_HEIGHT - 40;
+    myPlayer.distance = 0;
+    myPlayer.speed = 0; 
+    myPlayer.stunned = 0;
+    myPlayer.nitro = 0;
+    myPlayer.color = isHost ? '#3b82f6' : '#ef4444';
+
+    opponent.x = isHost ? canvas.width/2 + 10 : canvas.width/2 - CAR_WIDTH - 10;
+    opponent.y = canvas.height - CAR_HEIGHT - 40;
+    opponent.targetX = opponent.x;
+    opponent.color = isHost ? '#ef4444' : '#3b82f6';
+    opponent.distance = 0;
+    opponent.nitro = 0;
+    
+    obstacles = []; items = []; particles = []; rainDrops = []; scenery = [];
+    roadOffset = 0;
+    currentCurve = 0;
+    gameStartTime = Date.now();
+    
+    if (theme.rain) {
+        for(let i=0; i<100; i++) rainDrops.push({ x: Math.random() * canvas.width, y: Math.random() * canvas.height, length: 10 + Math.random() * 20, speed: 800 + Math.random() * 400 });
+    }
+    for(let i=0; i<12; i++) scenery.push(createScenery((canvas.height / 12) * i - 200));
+    
+    document.getElementById('hud-target').innerText = targetDistance;
+    document.getElementById('hud-level-num').innerText = currentLevel;
+    document.getElementById('hud-progress-opp').classList.toggle('hidden', !currentRoomId);
+}
+
+function startGameSingle(level) {
+    currentRoomId = null;
+    isHost = true;
+    currentLevel = level;
+    
+    const theme = getTheme();
+    targetDistance = theme.target;
+    
+    generatedObstacles = generateDeterministicObstacles(targetDistance, theme);
+    generatedItems = generateDeterministicItems(targetDistance);
+    setupCommonEnv();
+    
+    raceStartTime = Date.now() + 3500; // Local sync
+    showMenu('hud');
+    lastTime = performance.now();
+    cancelAnimationFrame(animationId);
+    
+    runCountdown(() => {
+        gameState = 'PLAYING';
+        gameStartTime = Date.now();
+    });
+    gameLoop(lastTime);
+}
+
+function startGameOnline() {
+    setupCommonEnv();
+    showMenu('hud');
+    lastTime = performance.now();
+    cancelAnimationFrame(animationId);
+    
+    runCountdown(() => {
+        gameState = 'PLAYING';
+        gameStartTime = raceStartTime; // Perfectly synced starting line
+    });
+    gameLoop(lastTime);
+}
+
+document.getElementById('btn-next-level').addEventListener('click', () => {
+    startGameSingle(currentLevel + 1);
+});
+
+function levelComplete() {
+    gameState = 'LEVEL_COMPLETE';
+    document.getElementById('next-level-num').innerText = currentLevel + 1;
+    const nextTheme = THEMES[Math.min(currentLevel + 1, Object.keys(THEMES).length)];
+    document.getElementById('next-theme-name').innerText = "Entering: " + nextTheme.name;
+    showMenu('levelComplete');
+}
+
+function endGame(title, color) {
+    gameState = 'GAMEOVER';
+    document.getElementById('game-over-title').innerText = title;
+    document.getElementById('game-over-title').style.color = color;
+    document.getElementById('final-score').innerText = Math.floor(myPlayer.distance);
+    showMenu('gameOver');
+}
+
+document.getElementById('btn-restart').addEventListener('click', leaveRoom);
+
+let lastSyncTime = 0;
+
+function update(dt) {
+    if (gameState !== 'PLAYING' && gameState !== 'COUNTDOWN') {
+        particles.forEach(p => { p.x += p.vx; p.y += p.vy; p.life -= dt; });
+        particles = particles.filter(p => p.life > 0);
+        return;
+    }
+
+    const timeElapsed = Math.max(0, (Date.now() - gameStartTime) / 1000);
+    const theme = getTheme();
+    
+    // Calculate the dynamic road curve
+    if (gameState === 'PLAYING') {
+        currentCurve = Math.sin(myPlayer.distance * theme.curveFreq) * theme.curveAmp;
+    }
+    const activeRoadLeft = ROAD_LEFT + currentCurve;
+    const activeRoadRight = ROAD_RIGHT + currentCurve;
+
+    // --- Local Player Physics ---
+    if (gameState === 'PLAYING') {
+        if (myPlayer.stunned > 0) {
+            myPlayer.stunned -= dt;
+            myPlayer.speed -= BRAKE * 2 * dt;
+        } else {
+            let accelMod = ACCEL;
+            
+            // Slipstreaming (Drafting) mechanics
+            if (currentRoomId && opponent.active && opponent.distance > myPlayer.distance) {
+                const distDiff = opponent.distance - myPlayer.distance;
+                const xDiff = Math.abs(myPlayer.x - opponent.x);
+                if (distDiff < 300 && distDiff > 50 && xDiff < CAR_WIDTH * 0.8) {
+                    accelMod = ACCEL * 2; 
+                    myPlayer.speed += 300 * dt; 
+                    if (Math.random() > 0.5) particles.push({ x: myPlayer.x + CAR_WIDTH/2 + (Math.random()-0.5)*20, y: myPlayer.y - 10, vx: 0, vy: -myPlayer.speed * dt, life: 0.2, color: 'rgba(255, 255, 255, 0.5)' });
+                }
+            }
+
+            if (keys['ArrowUp'] || keys['w']) myPlayer.speed += accelMod * dt;
+            else if (keys['ArrowDown'] || keys['s']) myPlayer.speed -= BRAKE * dt;
+            else myPlayer.speed -= FRICTION * dt;
+
+            let moveDir = 0;
+            if (keys['ArrowLeft'] || keys['a']) moveDir = -1;
+            if (keys['ArrowRight'] || keys['d']) moveDir = 1;
+
+            const steeringEffect = Math.max(0.4, myPlayer.speed / MAX_SPEED);
+            myPlayer.x += moveDir * 400 * steeringEffect * dt;
+        }
+
+        // Apply Nitro Powerup
+        let actualMaxSpeed = MAX_SPEED * theme.speedMod;
+        if (myPlayer.nitro > 0) {
+            myPlayer.nitro -= dt;
+            actualMaxSpeed *= 1.5; 
+            myPlayer.speed += ACCEL * 3 * dt;
+        }
+
+        myPlayer.speed = Math.max(MIN_SPEED, Math.min(myPlayer.speed, actualMaxSpeed));
+        myPlayer.distance += myPlayer.speed * dt;
+
+        // Apply clamping based on active curving road bounds
+        if (myPlayer.x < activeRoadLeft + 5) myPlayer.x = activeRoadLeft + 5;
+        if (myPlayer.x + CAR_WIDTH > activeRoadRight - 5) myPlayer.x = activeRoadRight - CAR_WIDTH - 5;
+    } else {
+        myPlayer.speed = 0;
+    }
+
+    // --- Opponent Interpolation ---
+    if (currentRoomId && opponent.active) {
+        opponent.x += (opponent.targetX - opponent.x) * 10 * dt;
+        const distanceDiff = opponent.distance - myPlayer.distance;
+        opponent.y = myPlayer.y - distanceDiff;
+    }
+
+    // --- Network Sync ---
+    if (gameState === 'PLAYING' && currentRoomId && user && Date.now() - lastSyncTime > 100) {
+        updateDoc(roomRef, {
+            [`players.${myPlayerId}.x`]: myPlayer.x,
+            [`players.${myPlayerId}.distance`]: myPlayer.distance,
+            [`players.${myPlayerId}.speed`]: myPlayer.speed,
+            [`players.${myPlayerId}.stunned`]: myPlayer.stunned > 0,
+            [`players.${myPlayerId}.nitro`]: myPlayer.nitro > 0
+        });
+        lastSyncTime = Date.now();
+    }
+
+    // --- Win Condition ---
+    if (myPlayer.distance >= targetDistance) {
+        myPlayer.distance = targetDistance;
+        if (currentRoomId) {
+            updateDoc(roomRef, { status: 'finished', winner: myPlayerId });
+        } else {
+            levelComplete();
+        }
+    }
+
+    // --- HUD Updates ---
+    document.getElementById('hud-dist').innerText = Math.floor(myPlayer.distance) + 'm';
+    document.getElementById('hud-speed').innerText = Math.floor((myPlayer.speed / 10));
+    document.getElementById('hud-progress-me').style.width = Math.min(100, (myPlayer.distance / targetDistance) * 100) + '%';
+    if (currentRoomId && opponent.active) document.getElementById('hud-progress-opp').style.left = Math.min(100, (opponent.distance / targetDistance) * 100) + '%';
+
+    // --- Environment Animation ---
+    roadOffset += myPlayer.speed * dt;
+    if (roadOffset > 100) roadOffset -= 100;
+
+    scenery.forEach(b => { b.y += myPlayer.speed * dt * 0.8; });
+    scenery = scenery.filter(b => b.y < canvas.height + 50);
+    if (scenery.length < 12) scenery.push(createScenery(-300));
+
+    if (theme.rain) {
+        rainDrops.forEach(drop => {
+            drop.y += drop.speed * dt; drop.x -= myPlayer.speed * dt * 0.1;
+            if (drop.y > canvas.height) { drop.y = -50; drop.x = Math.random() * canvas.width + 100; }
+        });
+    }
+
+    // --- Deterministic Items (Nitro) ---
+    items = [];
+    if (gameState === 'PLAYING') {
+        generatedItems.forEach((itm, idx) => {
+            if (itm.collectedBy && itm.collectedBy === myPlayerId) return;
+            const relDist = itm.startDistance - myPlayer.distance;
+            if (relDist < 1000 && relDist > -200) {
+                const laneCenterX = activeRoadLeft + (itm.lane * LANE_WIDTH) + (LANE_WIDTH / 2);
+                const screenY = myPlayer.y - relDist;
+                
+                let activeItm = { idx: idx, x: laneCenterX - 15, y: screenY, width: 30, height: 30, type: itm.type };
+                items.push(activeItm);
+                
+                if (myPlayer.x < activeItm.x + activeItm.width && myPlayer.x + CAR_WIDTH > activeItm.x &&
+                    myPlayer.y < activeItm.y + activeItm.height && myPlayer.y + CAR_HEIGHT > activeItm.y) {
+                    
+                    itm.collectedBy = myPlayerId;
+                    myPlayer.nitro = 2.0;
+                    createExplosion(myPlayer.x + CAR_WIDTH/2, myPlayer.y + CAR_HEIGHT/2, 1, '#06b6d4');
+                }
+            }
+        });
+    }
+
+    // --- Deterministic Obstacles & Bombs ---
+    obstacles = [];
+    const baseEnemySpeed = 300 * theme.speedMod;
+
+    if (gameState === 'PLAYING') {
+        generatedObstacles.forEach(obs => {
+            const obsAbsoluteDistance = obs.startDistance + (baseEnemySpeed * obs.speedMod * timeElapsed);
+            const relDist = obsAbsoluteDistance - myPlayer.distance;
+            
+            if (relDist < 1000 && relDist > -200) {
+                const laneCenterX = activeRoadLeft + (obs.lane * LANE_WIDTH) + (LANE_WIDTH / 2);
+                const screenY = myPlayer.y - relDist;
+                
+                let activeObs = { type: obs.type, x: laneCenterX - CAR_WIDTH / 2, y: screenY, width: CAR_WIDTH, height: CAR_HEIGHT, color: obs.color };
+                obstacles.push(activeObs);
+                
+                // Collision Check
+                const m = 8;
+                if (myPlayer.stunned <= 0) {
+                    if (myPlayer.x + m < activeObs.x + activeObs.width - m &&
+                        myPlayer.x + CAR_WIDTH - m > activeObs.x + m &&
+                        myPlayer.y + m < activeObs.y + activeObs.height - m &&
+                        myPlayer.y + CAR_HEIGHT - m > activeObs.y + m) {
+                        
+                        // Fire Bomb collision causes massive stun
+                        if (obs.type === 'bomb') {
+                            myPlayer.stunned = 3.0;
+                            myPlayer.speed = MIN_SPEED;
+                            myPlayer.nitro = 0;
+                            createExplosion(activeObs.x + CAR_WIDTH/2, activeObs.y + CAR_HEIGHT/2, 2.5); // Giant explosion
+                            obs.startDistance = -9999; // Remove bomb from track
+                        } else {
+                            myPlayer.stunned = 1.5;
+                            myPlayer.speed = MIN_SPEED;
+                            myPlayer.nitro = 0;
+                            createExplosion(myPlayer.x + CAR_WIDTH/2, myPlayer.y + CAR_HEIGHT/2);
+                        }
+                    }
+                }
+            }
+        });
+    }
+
+    // --- Particles ---
+    if (myPlayer.stunned <= 0 && gameState === 'PLAYING') {
+        if (myPlayer.nitro > 0) {
+            particles.push({ x: myPlayer.x + 10 + Math.random() * (CAR_WIDTH - 20), y: myPlayer.y + CAR_HEIGHT, vx: (Math.random() - 0.5) * 10, vy: myPlayer.speed * dt * 1.5 + 100, life: 0.3 + Math.random() * 0.2, color: '#06b6d4' });
+        } else if (Math.random() > 0.6) {
+            particles.push({ x: myPlayer.x + 10 + Math.random() * (CAR_WIDTH - 20), y: myPlayer.y + CAR_HEIGHT, vx: (Math.random() - 0.5) * 20 * dt, vy: myPlayer.speed * dt * 0.5 + 50, life: 0.3 + Math.random() * 0.2, color: (keys['ArrowDown'] || keys['s']) ? 'rgba(239, 68, 68, 0.6)' : 'rgba(156, 163, 175, 0.4)' });
+        }
+    }
+    if (opponent.active && opponent.nitro > 0 && opponent.y > -200 && opponent.y < canvas.height) {
+         particles.push({ x: opponent.x + 10 + Math.random() * (CAR_WIDTH - 20), y: opponent.y + CAR_HEIGHT, vx: (Math.random() - 0.5) * 10, vy: opponent.speed * dt * 1.5 + 100, life: 0.3 + Math.random() * 0.2, color: '#06b6d4' });
+    }
+
+    particles.forEach(p => { p.x += p.vx; p.y += p.vy; p.life -= dt; });
+    particles = particles.filter(p => p.life > 0);
+}
+
+function draw() {
+    const theme = getTheme();
+    const activeRoadLeft = ROAD_LEFT + currentCurve;
+    const activeRoadRight = ROAD_RIGHT + currentCurve;
+
+    ctx.fillStyle = theme.bg; ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    // Scenery Drawing based on theme
+    scenery.forEach(b => {
+        ctx.fillStyle = b.color; 
+        if (theme.name === 'Neon City') {
+            ctx.fillRect(b.x, b.y, b.width, b.height);
+            if (b.hasLights) {
+                ctx.fillStyle = 'rgba(253, 224, 71, 0.5)';
+                for(let wy=b.y+15; wy<b.y+b.height-15; wy+=25) {
+                    for(let wx=b.x+15; wx<b.x+b.width-15; wx+=20) {
+                        if(Math.random() > 0.8) ctx.fillRect(wx, wy, 10, 15);
+                    }
+                }
+            }
+        } else if (theme.name === 'Desert Canyon') {
+            ctx.beginPath(); ctx.roundRect(b.x, b.y, b.width, b.height, 30); ctx.fill();
+        } else if (theme.name === 'Ocean Bridge') {
+            ctx.fillRect(b.x + b.width/2 - 5, b.y, 10, b.height); // Suspension cables
+        } else if (theme.name === 'Volcano Run') {
+            ctx.beginPath(); ctx.moveTo(b.x, b.y + b.height); ctx.lineTo(b.x + b.width/2, b.y); ctx.lineTo(b.x + b.width, b.y + b.height); ctx.fill();
+            ctx.strokeStyle = '#ea580c'; ctx.lineWidth = 2; ctx.stroke(); // Magma edges
+        }
+    });
+
+    // Road Base
+    ctx.fillStyle = theme.road; ctx.fillRect(activeRoadLeft, 0, ROAD_WIDTH, canvas.height);
+    
+    if (theme.name === 'Neon City') {
+        const gradient = ctx.createLinearGradient(activeRoadLeft, 0, activeRoadRight, 0);
+        gradient.addColorStop(0, 'rgba(56, 189, 248, 0.15)'); gradient.addColorStop(0.5, 'rgba(0, 0, 0, 0)'); gradient.addColorStop(1, 'rgba(244, 114, 182, 0.15)');
+        ctx.fillStyle = gradient; ctx.fillRect(activeRoadLeft, 0, ROAD_WIDTH, canvas.height);
+    }
+
+    // Edge Borders / Rumble Strips
+    const stripHeight = 30;
+    for (let y = (roadOffset % (stripHeight * 2)) - stripHeight*2; y < canvas.height; y += stripHeight * 2) {
+        ctx.fillStyle = theme.edge; ctx.fillRect(activeRoadLeft - 10, y, 10, stripHeight); ctx.fillRect(activeRoadRight, y, 10, stripHeight);
+        ctx.fillStyle = theme.strip; ctx.fillRect(activeRoadLeft - 10, y + stripHeight, 10, stripHeight); ctx.fillRect(activeRoadRight, y + stripHeight, 10, stripHeight);
+    }
+
+    // Lane Dividers
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.3)';
+    for (let lane = 1; lane < LANE_COUNT; lane++) {
+        const lineX = activeRoadLeft + lane * LANE_WIDTH;
+        for (let y = (roadOffset % 80) - 80; y < canvas.height; y += 80) ctx.fillRect(lineX - 2, y, 4, 40);
+    }
+
+    // Draw Items
+    items.forEach(itm => {
+        if (itm.y > -100 && itm.y < canvas.height + 100) {
+            ctx.save();
+            ctx.translate(itm.x + itm.width/2, itm.y + itm.height/2);
+            ctx.rotate((Date.now() % 1000) * Math.PI / 500); // Spin
+            ctx.shadowColor = '#06b6d4'; ctx.shadowBlur = 15; ctx.fillStyle = 'rgba(6, 182, 212, 0.5)';
+            ctx.beginPath(); ctx.moveTo(0, -15); ctx.lineTo(15, 0); ctx.lineTo(0, 15); ctx.lineTo(-15, 0); ctx.fill();
+            ctx.shadowBlur = 0; ctx.fillStyle = '#22d3ee';
+            ctx.beginPath(); ctx.moveTo(0, -8); ctx.lineTo(8, 0); ctx.lineTo(0, 8); ctx.lineTo(-8, 0); ctx.fill();
+            ctx.restore();
+        }
+    });
+
+    // Draw Obstacles & Bombs
+    obstacles.forEach(obs => {
+        if (obs.y > -200 && obs.y < canvas.height + 100) {
+            if (obs.type === 'bomb') {
+                ctx.fillStyle = '#111827';
+                ctx.beginPath(); ctx.arc(obs.x + CAR_WIDTH/2, obs.y + CAR_HEIGHT/2, 20, 0, Math.PI*2); ctx.fill();
+                ctx.fillStyle = `rgba(239, 68, 68, ${0.5 + Math.sin(Date.now()/100)*0.5})`; // Pulsing core
+                ctx.beginPath(); ctx.arc(obs.x + CAR_WIDTH/2, obs.y + CAR_HEIGHT/2, 14, 0, Math.PI*2); ctx.fill();
+            } else {
+                ctx.save(); ctx.globalAlpha = 0.2; ctx.translate(obs.x, obs.y + obs.height * 2); ctx.scale(1, -1); drawCar(0, 0, obs.color); ctx.restore(); // Reflection
+                drawCar(obs.x, obs.y, obs.color);
+            }
+        }
+    });
+
+    // Draw Opponent
+    if (currentRoomId && opponent.active && opponent.y > -200 && opponent.y < canvas.height + 100) {
+        ctx.save(); ctx.globalAlpha = 0.2; ctx.translate(opponent.x, opponent.y + CAR_HEIGHT * 2); ctx.scale(1, -1); drawCar(0, 0, opponent.color, opponent.stunned); ctx.restore();
+        drawCar(opponent.x, opponent.y, opponent.color, opponent.stunned);
+        ctx.fillStyle = 'rgba(0,0,0,0.5)'; ctx.fillRect(opponent.x - 10, opponent.y - 25, CAR_WIDTH + 20, 20);
+        ctx.fillStyle = 'white'; ctx.font = '12px Arial'; ctx.textAlign = 'center'; ctx.fillText('Opponent', opponent.x + CAR_WIDTH/2, opponent.y - 11);
+    }
+
+    // Draw Player
+    if (gameState === 'PLAYING' || gameState === 'COUNTDOWN') {
+        ctx.save(); ctx.globalAlpha = 0.2; ctx.translate(myPlayer.x, myPlayer.y + CAR_HEIGHT * 2); ctx.scale(1, -1); drawCar(0, 0, myPlayer.color, myPlayer.stunned > 0); ctx.restore();
+        drawCar(myPlayer.x, myPlayer.y, myPlayer.color, myPlayer.stunned > 0);
+        if ((keys['ArrowDown'] || keys['s']) && myPlayer.stunned <= 0 && gameState === 'PLAYING') {
+            ctx.fillStyle = '#ef4444'; ctx.shadowColor = '#ef4444'; ctx.shadowBlur = 15;
+            ctx.beginPath(); ctx.roundRect(myPlayer.x + 4, myPlayer.y + CAR_HEIGHT - 4, 10, 4, 2); ctx.roundRect(myPlayer.x + CAR_WIDTH - 14, myPlayer.y + CAR_HEIGHT - 4, 10, 4, 2); ctx.fill(); ctx.shadowBlur = 0;
+        }
+    }
+
+    // Draw Particles
+    particles.forEach(p => { ctx.fillStyle = p.color; ctx.globalAlpha = p.life; ctx.beginPath(); ctx.arc(p.x, p.y, 3 + p.life * 2, 0, Math.PI * 2); ctx.fill(); });
+    ctx.globalAlpha = 1.0;
+
+    // Draw Rain
+    if (theme.rain) {
+        ctx.strokeStyle = 'rgba(186, 230, 253, 0.4)'; ctx.lineWidth = 1.5; ctx.beginPath();
+        rainDrops.forEach(drop => { ctx.moveTo(drop.x, drop.y); ctx.lineTo(drop.x - drop.length * 0.1, drop.y + drop.length); });
+        ctx.stroke();
+    }
+
+    // Vignette
+    const bgGradient = ctx.createRadialGradient(canvas.width/2, canvas.height/2, canvas.width/4, canvas.width/2, canvas.height/2, canvas.width);
+    bgGradient.addColorStop(0, 'rgba(0,0,0,0)'); bgGradient.addColorStop(1, 'rgba(0,0,0,0.7)');
+    ctx.fillStyle = bgGradient; ctx.fillRect(0, 0, canvas.width, canvas.height);
+}
+
+function gameLoop(timestamp) {
+    let dt = (timestamp - lastTime) / 1000;
+    lastTime = timestamp;
+    if (dt > 0.1) dt = 0.1;
+
+    if (gameState !== 'MENU' && gameState !== 'LOBBY' && gameState !== 'LEVEL_COMPLETE') {
+        update(dt);
+        draw();
+    }
+    animationId = requestAnimationFrame(gameLoop);
+}
+
+draw(); // Init BG
+
+</script>
+
+</body>
+</html>
